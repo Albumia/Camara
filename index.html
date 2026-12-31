@@ -52,7 +52,7 @@ html,body{touch-action:none;overscroll-behavior:none}
 </main>
 <!-- botones secretos: para añadir más, pon otro <a class="regalo"> aquí dentro -->
 <nav class="secretos">
-<a class="regalo" href="regalo.html" target="_blank" rel="noopener" aria-label="Abrir tu regalo" draggable="false">
+<a class="regalo" href="#regalo" target="_blank" rel="noopener" aria-label="Abrir tu regalo" draggable="false">
 <svg viewBox="0 0 14 14" aria-hidden="true"><path fill="#1e1e1f" d="M3 0h3v1h2V0h3v1h1v3h2v4h-1v6H1V8H0V4h2V1h1z"/><path fill="#ffd34d" d="M3 1h3v1h2V1h3v3H8v4h4v1H8v4H6V9H2V8h4V4H3z"/><path fill="#d8373f" d="M1 5h5v3H1zM8 5h5v3H8zM2 9h4v4H2zM8 9h4v4H8z"/><path fill="#f4696a" d="M1 5h5v1H1zM8 5h5v1H8z"/><path fill="#1e1e1f" d="M4 2h1v1H4zM9 2h1v1H9z"/></svg></a>
 </nav>
 <script>
@@ -61,8 +61,14 @@ const cv=document.getElementById('c'), principal=cv.getContext('2d');
 let x=principal;
 // lienzo lógico: siempre caben los personajes (1179 de ancho) y el resto se llena de paisaje
 let W=1179, H=2556, G=2244, PIE=2275, OX=0, K=1;
-const quieto=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let t=quieto?12:0, last=null;
+// el mismo archivo con #regalo al final muestra la postal quieta
+const REGALO=location.hash==='#regalo';
+addEventListener('hashchange',()=>location.reload());
+if(REGALO){ document.title='Tu regalo';
+  document.querySelector('main').innerHTML='<h1>Tu regalo</h1><p>Aquí va tu mensaje.</p><a class="album" href="'+location.pathname+location.search+'"><span>Volver al álbum</span></a>';
+  document.querySelector('.secretos').remove(); }
+const quieto=REGALO||matchMedia('(prefers-reduced-motion: reduce)').matches;
+let t=REGALO?1.2:quieto?12:0, last=null;
 let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const layer=(n,s,v,a)=>Array.from({length:n},()=>({x:rnd(),y:rnd(),s,v:v*(.8+rnd()*.4),p:rnd()*6.28,a}));
 const back=layer(700,5,55,.7), mid=layer(320,9,95,.9), front=layer(95,16,170,.9);
@@ -292,7 +298,8 @@ const C=12, LW=46, LH=44, LUZ=lienzo(LW,LH,g=>{
   g.putImageData(im,0,0);
 });
 const alturaPoste=()=>G-532;
-function cadaPoste(d,fn){for(let p=mod(OX+170-d,SEP)-SEP;p<W+200;p+=SEP) fn(Math.round(p));}
+function cadaPoste(d,fn){if(REGALO) return fn(OX+344);
+  for(let p=mod(OX+170-d,SEP)-SEP;p<W+200;p+=SEP) fn(Math.round(p));}
 function postes(d){ const y=alturaPoste();
   cadaPoste(d,p=>{ x.drawImage(POSTE,p,y,52*TX,100*TX);
     for(const a of BRAZOS) x.drawImage(FAROL,p+(a+2)*TX,y+18*TX,10*TX,16*TX); });
@@ -326,7 +333,7 @@ addEventListener('pointerdown',ev=>{
   const r=cv.getBoundingClientRect(), px=(ev.clientX-r.left)*W/r.width, py=(ev.clientY-r.top)*H/r.height;
   if(!MUNECOS.some(cx=>Math.abs(px-cx)<120&&py>PIE-290&&py<PIE+30)){toques=0; return;}
   toques=ev.timeStamp-ultimo<1200?toques+1:1; ultimo=ev.timeStamp;
-  if(toques>=3) document.querySelector('.secretos').classList.add('visible');
+  if(toques>=3&&!REGALO) document.querySelector('.secretos').classList.add('visible');
 });
 function draw(){
   const n=Math.round(noche()*200)/200; bordes(n);
@@ -361,7 +368,8 @@ function draw(){
   caidas(d,huella);
   // sale una vez cada dos vueltas, para que se note que aparece casi al final
   const cerca=[], P2=2*CUM[N], c=Math.floor(d/P2);
-  for(let k=c-2;k<=c+2;k++){const sx=Math.round(941+k*P2+CUM[STOP]-d); if(sx>-240-OX&&sx<W-OX){snowman(sx); cerca.push(sx);}}
+  if(REGALO){snowman(920); cerca.push(920);}
+  else for(let k=c-2;k<=c+2;k++){const sx=Math.round(941+k*P2+CUM[STOP]-d); if(sx>-240-OX&&sx<W-OX){snowman(sx); cerca.push(sx);}}
   const h=hundido(f), tirado=h>0&&f>=CAE&&f<55;
   const gf=(f<STOP||f>65)?f:girl(f);
   // los pies quedan metidos en la nieve: se corta lo de abajo y se amontona nieve alrededor
