@@ -73,7 +73,36 @@ const TURN=655, EJE=93, S=1.7, DUR=.34;
 const PARTS=[{top:71,bot:118,d:0,hop:26,l:62,r:122},{top:118,bot:164,d:.08,hop:13,l:56,r:126},{top:164,bot:227,d:.16,hop:5,l:49,r:131}];
 const turnTime=sx=>(TURN-(sx+EJE*S))/VEL;
 const clamp=v=>Math.min(1,Math.max(0,v));
-function snowman(sx){const u=turnTime(sx), ax=sx+EJE*S; let floor=PIE+S;
+// muñeco por piezas: la bola y el brazo que la sostiene van aparte para animarlos
+let MUNECO=null;
+function piezas(){
+  const lz=(w,h,fn)=>{const c=document.createElement('canvas'); c.width=w; c.height=h; fn(c.getContext('2d')); return c;};
+  const cuerpo=lz(420,232,g=>{g.drawImage(I.parts,0,0); g.clearRect(0,0,45,118); g.clearRect(140,100,55,70); g.clearRect(267,118,13,32); g.clearRect(280,164,48,68); g.clearRect(413,164,7,68);});
+  // bola y brazo dibujados completos (celdas de 3 px), sin recortes del sprite
+  const pintar=(g,mapa,col)=>mapa.forEach((fila,j)=>[...fila].forEach((c,i)=>{ if(c!=='.'){g.fillStyle=col[c]; g.fillRect(i*3,j*3,3,3);} }));
+  const bola=lz(27,27,g=>pintar(g,['..ooooo..','.obbbbbo.','obwwwwbbo','owwwwwwbo','owwwwwwbo','owwwwwwso','osswwwsso','.ossssso.','..ooooo..'],
+    {o:'#3b5f8c',w:'#eef6ff',b:'#d3eafd',s:'#a5c2e0'}));
+  const brazo=lz(45,15,g=>pintar(g,['.oooooooooooooo','occmmmmmmmmmmmm','ocmmmmmmmmmmmmm','oommmmmmmmmmmmm','.oooooooooooooo'],
+    {o:'#35201a',m:'#714d1c',c:'#8a6a35'}));
+  return {cuerpo,bola,brazo};
+}
+// lanzamiento en bucle: baja la mano, impulsa, la bola sube y la atrapa
+function lanzar(ky){
+  const u=(t%1.6)/1.6, suave=v=>v*v*(3-2*v);
+  let mano=0, aire=0;                          // mano: radianes; aire: píxeles que sube la bola
+  if(u<.14) mano=-.09*suave(u/.14);            // toma impulso
+  else if(u<.24) mano=-.09+.22*suave((u-.14)/.1); // lanza
+  else if(u<.86) mano=.13*(1-suave(clamp((u-.24)/.3)));
+  else mano=-.05*Math.sin(Math.PI*(u-.86)/.14);   // amortigua al atrapar
+  if(u>=.2&&u<.86){const a=(u-.2)/.66; aire=136*a*(1-a);}
+  // hombro en (58,139) de la hoja; la mano está a 33 px hacia la izquierda
+  const px=(58-EJE)*S, py=(139-118)*ky*S, sube=-33*Math.sin(mano)*S;
+  x.save(); x.translate(px,py); x.rotate(mano);
+  x.drawImage(MUNECO.brazo,-44*S,-11*ky*S,45*S,15*ky*S); x.restore();
+  // la bola sigue a la mano y se dibuja entera
+  x.drawImage(MUNECO.bola,(12-EJE)*S,(107-118)*ky*S+sube*(aire?.4:1)-aire*S,27*S,27*ky*S);
+}
+function snowman(sx){ if(!MUNECO) MUNECO=piezas();const u=turnTime(sx), ax=sx+EJE*S; let floor=PIE+S;
   for(let i=2;i>=0;i--){const P=PARTS[i], tau=u-P.d, p=clamp(tau/DUR), e=p*p*(3-2*p), c=Math.cos(Math.PI*e);
     const wide=(c>=0?1:-1)*(.76+.24*Math.abs(c));
     const antes=tau>-.09&&tau<0?Math.sin(Math.PI*(tau+.09)/.09):0;
@@ -81,10 +110,14 @@ function snowman(sx){const u=turnTime(sx), ax=sx+EJE*S; let floor=PIE+S;
     const sq=1-.12*antes-.16*caida+.06*Math.sin(Math.PI*p), h=(P.bot-P.top)*S*sq;
     const y=floor-h-Math.sin(Math.PI*p)*P.hop;
     x.save(); x.translate(Math.round(ax),Math.round(y)); x.scale(wide*(1+(1-sq)*.7),1);
-    x.drawImage(I.parts,i*140,P.top,140,P.bot-P.top,-EJE*S,0,140*S,h);
+    x.drawImage(MUNECO.cuerpo,i*140,P.top,140,P.bot-P.top,-EJE*S,0,140*S,h);
     const lado=Math.sin(Math.PI*e);
     if(lado>.05){x.globalAlpha=.5*lado; x.fillStyle='#5f86b5';
       x.fillRect((P.r-EJE)*S-30*lado,4,30*lado,h-8); x.globalAlpha=1;}
+    if(i===1){ const ky=h/((P.bot-P.top)*S);
+      // el brazo caído sigue completo por delante del bloque de abajo
+      x.drawImage(I.parts,140,P.bot,140,28,-EJE*S,h-1,140*S,28*S*ky+1);
+      lanzar(ky); }
     x.restore(); floor-=h;}
 }
 const FLAKES=Array.from({length:110},(_,n)=>{const j=n%3;return{
