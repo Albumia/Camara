@@ -132,9 +132,10 @@ header .lado:first-child{margin-right:-9.5vw}
 header .lado:last-child{margin-left:-9.5vw}
 header p{font-size:.7rem}
 }
-@media(max-width:600px){nav #tema{display:none}.capas figure{cursor:pointer;-webkit-tap-highlight-color:transparent}}
+@media(max-width:600px){nav{align-items:center;padding-bottom:4px}nav button,nav #tema{height:48px;min-height:48px;margin:4px 1px 0;line-height:1;white-space:nowrap}nav #tema{flex:0 0 52px;font-size:1.15rem;padding:0;display:flex;align-items:center;justify-content:center;line-height:16px}.capas figure{cursor:pointer;-webkit-tap-highlight-color:transparent}}
 #visor{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:#17162699;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);touch-action:none;user-select:none;-webkit-user-select:none}
 #visor[hidden]{display:none}
+body:has(#visor:not([hidden])) :is(nav,header,main){pointer-events:none}
 #visor .zona{width:100%;height:65vh;display:flex;align-items:center;justify-content:center;perspective:900px;cursor:grab}
 #visor .giro{--w:min(56vw,230px,36vh);--g:calc(var(--w)/10);position:relative;width:var(--w);height:calc(var(--w)*1.6);transform-style:preserve-3d;animation:crecer .3s ease-out}
 @keyframes crecer{from{scale:.35;opacity:0}}
@@ -147,6 +148,7 @@ header p{font-size:.7rem}
 #visor small{display:block;opacity:.8}
 #visor button{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;width:48px;height:48px;font:700 1.3rem Monocraft,monospace;color:#fff;background:#c4283a;border:3px solid #fff;cursor:pointer}
 @media(prefers-reduced-motion:reduce){#visor .giro{animation:none}}
+@media(max-width:600px){nav #tema{border-image-repeat:stretch}}
 </style>
 </head>
 <body>
@@ -275,9 +277,9 @@ let t=0;
 try{history.scrollRestoration='manual'}catch(e){}addEventListener('load',()=>setTimeout(()=>scrollTo(0,0),50));
 document.querySelectorAll('.extra').forEach(s=>q('.paseo').append($('img',{src:s.src,alt:''})));
 const boton=q('#tema');
-function tema(m){document.documentElement.dataset.theme=m;boton.innerHTML=m=='oscuro'?'☀<span> Claro</span>':'☾<span> Oscuro</span>';boton.setAttribute('aria-label','Cambiar a modo '+(m=='oscuro'?'claro':'oscuro'))}
+function tema(m){document.documentElement.dataset.theme=m;boton.innerHTML=m=='oscuro'?'☀<span> Claro</span>':'<svg viewBox="0 0 8 8" width="1em" height="1em" shape-rendering="crispEdges" style="vertical-align:-.1em" aria-hidden="true"><path fill="currentColor" d="M2 0h3v1H4v1H3v3h1v1h3V5h1v2H7v1H2V7H1V6H0V2h1V1h1z"/></svg><span> Oscuro</span>';boton.setAttribute('aria-label','Cambiar a modo '+(m=='oscuro'?'claro':'oscuro'))}
 let modo=matchMedia('(prefers-color-scheme:dark)').matches?'oscuro':'claro';
-try{if(!matchMedia('(max-width:600px)').matches)modo=localStorage.getItem('temaLR')||modo}catch(e){}
+try{modo=localStorage.getItem('temaLR')||modo}catch(e){}
 boton.onclick=()=>{modo=modo=='oscuro'?'claro':'oscuro';tema(modo);try{localStorage.setItem('temaLR',modo)}catch(e){}};
 tema(modo);
 </script>
@@ -309,19 +311,18 @@ function abrir(f){
   rx=ry=0;antes=null;pausa=performance.now()+900;pintar();
   zona.replaceChildren(giro);
   texto.textContent=f.dataset.nombre;texto.append(Object.assign(document.createElement('small'),{textContent:'Desliza para girar'}));
-  v.hidden=false;document.body.style.overflow='hidden';cerrar.focus();
+  v.hidden=false;bloquear(true);cerrar.focus();
   cancelAnimationFrame(cuadro);cuadro=requestAnimationFrame(animar);
 }
-function salir(){v.hidden=true;document.body.style.overflow='';cancelAnimationFrame(cuadro);zona.replaceChildren()}
+const bloquear=si=>{for(const el of document.querySelectorAll('nav,header,main'))el.inert=si;document.body.style.overflow=si?'hidden':''};
+function salir(){v.hidden=true;bloquear(false);cancelAnimationFrame(cuadro);zona.replaceChildren()}
 document.getElementById('capas').addEventListener('click',e=>{const f=e.target.closest('figure');if(f&&f.capaImg&&movil.matches)abrir(f)});
 cerrar.onclick=salir;
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!v.hidden)salir()});
 addEventListener('hashchange',salir);
-let movido=0;
-v.addEventListener('pointerdown',e=>{if(e.target===cerrar)return;antes=[e.clientX,e.clientY];movido=0;v.setPointerCapture(e.pointerId)});
-v.addEventListener('pointermove',e=>{if(!antes)return;const dx=e.clientX-antes[0],dy=e.clientY-antes[1];movido+=Math.abs(dx)+Math.abs(dy);antes=[e.clientX,e.clientY];ry+=dx*.8;rx=Math.max(-45,Math.min(45,rx-dy*.4));pintar()});
-const soltar=e=>{if(!antes)return;antes=null;pausa=performance.now()+2000;
-  if(e.type==='pointerup'&&movido<8){const r=giro.getBoundingClientRect();if(e.clientX<r.left-20||e.clientX>r.right+20||e.clientY<r.top-20||e.clientY>r.bottom+20)setTimeout(salir,0)}};
+v.addEventListener('pointerdown',e=>{if(e.target===cerrar)return;antes=[e.clientX,e.clientY];v.setPointerCapture(e.pointerId)});
+v.addEventListener('pointermove',e=>{if(!antes)return;const dx=e.clientX-antes[0],dy=e.clientY-antes[1];antes=[e.clientX,e.clientY];ry+=dx*.8;rx=Math.max(-45,Math.min(45,rx-dy*.4));pintar()});
+const soltar=()=>{if(!antes)return;antes=null;pausa=performance.now()+2000};
 v.addEventListener('pointerup',soltar);v.addEventListener('pointercancel',soltar);
 })();
 </script>
